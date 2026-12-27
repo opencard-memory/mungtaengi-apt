@@ -3,6 +3,10 @@
 케인 밈 컨셉의 뭉탱이 리눅스 공식 업데이트 GUI.
   실행    : 앱 메뉴 > 시스템 > 뭉탱이 업데이터  (또는 터미널에서 mungtaengi-updater)
   확인만  : mungtaengi-updater --check
-  하는 일 : apt.opencard.uk(stable) 패키지 변경사항 확인 → pkexec 로
+  하는 일 : apt.opencard.uk(stable) 패키지 변경사항 확인 → 관리자 인증 후
             apt-get update && apt-get upgrade 실행 · 진행 로그 표시
+  인증    : polkit 인증 에이전트가 있으면 pkexec(uk.opencard.mungtaengi.updater.apply
+            정책)로 실행하고, 에이전트가 없으면 설치된 에이전트를 직접 띄웁니다.
+            그래도 인증 창을 쓸 수 없으면 Tkinter 비밀번호 창으로 입력받아
+            `sudo -S` 로 실행합니다 (비밀번호는 로그·명령행 인자에 남기지 않음).
   저장소  : https://apt.opencard.uk/dists/stable/InRelease (PGP 서명 검증)

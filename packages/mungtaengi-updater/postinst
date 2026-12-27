@@ -2,6 +2,7 @@
 set -e
 if [ "$1" = "configure" ]; then
     chmod 755 /usr/bin/mungtaengi-updater /usr/lib/mungtaengi-updater/apply-updates.sh 2>/dev/null || true
+    chmod 644 /usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy 2>/dev/null || true
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database -q /usr/share/applications || true
     fi

@@ -5,14 +5,20 @@
 gpg 가 없는 환경에서는 GPG 관련 테스트만 건너뛴다.
 """
 import hashlib
+import importlib.machinery
+import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 RECEIVER = ROOT / "server" / "mungtaengi-apt-deploy.py"
@@ -92,13 +98,27 @@ class RepoTest(unittest.TestCase):
         listing = run(["dpkg-deb", "--contents", str(deb)]).stdout
         for needle in ("/usr/bin/mungtaengi-updater", "/usr/lib/mungtaengi-updater/apply-updates.sh",
                        "/usr/share/applications/mungtaengi-updater.desktop",
-                       "/usr/share/icons/hicolor/scalable/apps/mungtaengi-updater.svg"):
+                       "/usr/share/icons/hicolor/scalable/apps/mungtaengi-updater.svg",
+                       "/usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy"):
             self.assertIn(needle, listing)
         doc = self.tmp / "extract-doc"
         shutil.rmtree(doc, ignore_errors=True)
         run(["dpkg-deb", "-x", str(deb), str(doc)])
         readme = (doc / "usr/share/doc/mungtaengi-updater/README").read_text()
         self.assertIn(f"mungtaengi-updater {ver}", readme)
+        # polkit 정책: pkexec 가 /usr/lib/mungtaengi-updater/apply-updates.sh 에 매핑되는 액션
+        policy = (doc / "usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy")
+        root = ET.parse(policy).getroot()
+        action = root.find("action")
+        self.assertEqual(action.get("id"), "uk.opencard.mungtaengi.updater.apply")
+        ann = {a.get("key"): (a.text or "").strip() for a in action.findall("annotate")}
+        self.assertEqual(ann.get("org.freedesktop.policykit.exec.path"),
+                         "/usr/lib/mungtaengi-updater/apply-updates.sh")
+        self.assertEqual(ann.get("org.freedesktop.policykit.exec.allow_gui"), "true")
+        self.assertEqual(action.find("defaults/allow_active").text, "auth_admin_keep")
+        # updater 스크립트의 버전 표기와 VERSION 파일 일치
+        updater_src = (ROOT / "packages/mungtaengi-updater/files/mungtaengi-updater").read_text()
+        self.assertIn(f'__version__ = "{ver}"', updater_src)
 
     def test_keyring_package_contains_keyring_and_sources(self):
         ver = (ROOT / "packages/mungtaengi-archive-keyring/VERSION").read_text().strip()
@@ -146,6 +166,36 @@ class RepoTest(unittest.TestCase):
         inst = (ROOT / "web/install.sh").read_text()
         self.assertIn("https://apt.opencard.uk", inst)
         self.assertIn("/usr/share/keyrings/mungtaengi-archive-keyring.gpg", inst)
+
+    def test_updater_authentication_helpers(self):
+        """polkit/sudo 폴백 판단 순수 함수 단위 테스트."""
+        path = ROOT / "packages/mungtaengi-updater/files/mungtaengi-updater"
+        spec = importlib.util.spec_from_loader("mungtaengi_updater", importlib.machinery.SourceFileLoader("mungtaengi_updater", str(path)))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # 사용자가 polkit 인증 창을 취소한 경우 → sudo 비밀번호 창으로 넘어가지 않고 취소 처리
+        cancel_msg = "Error executing command as another user: Request dismissed"
+        self.assertTrue(mod.pkexec_was_cancelled(126, cancel_msg))
+        self.assertFalse(mod.pkexec_result_is_polkit_failure(126, cancel_msg))
+        # 에이전트가 없어 /dev/tty 폴백하다 실패한 경우(실제 제보 증상) → sudo 폴백
+        tty_msg = ("authentication agent: Error opening current controlling terminal for the process "
+                   "('/dev/tty'): No such device or address")
+        self.assertTrue(mod.pkexec_result_is_polkit_failure(127, tty_msg))
+        self.assertTrue(mod.pkexec_result_is_polkit_failure(126, "Error executing command as another user: Not authorized"))
+        # 헬퍼(apt) 자체 실패는 sudo 로 재실행하지 않는다
+        self.assertFalse(mod.pkexec_result_is_polkit_failure(100, "E: Unable to fetch some archives"))
+
+        self.assertTrue(mod.sudo_needs_password("sudo: a password is required"))
+        self.assertFalse(mod.sudo_needs_password("sudo: kane is not in the sudoers file."))
+
+        # 에이전트 바이너리 탐색 (실제 존재하는 경로만 선택)
+        with mock.patch.object(mod, "POLKIT_AGENT_BINARIES", ("/nonexistent/agent", sys.executable)), \
+                mock.patch.object(mod.shutil, "which", return_value=None):
+            self.assertEqual(mod.find_polkit_agent_binary(), sys.executable)
+        with mock.patch.object(mod, "POLKIT_AGENT_BINARIES", ("/nonexistent/agent",)), \
+                mock.patch.object(mod.shutil, "which", return_value=None):
+            self.assertIsNone(mod.find_polkit_agent_binary())
 
     def test_landing_points_to_this_repo(self):
         html = (ROOT / "web/index.html").read_text()

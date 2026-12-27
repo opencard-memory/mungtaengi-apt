@@ -57,7 +57,8 @@ for f in "${KEYS_DIR}/mungtaengi-archive-keyring.gpg" "${KEYS_DIR}/mungtaengi-ar
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/apply-updates.sh" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.desktop" \
-         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.svg"; do
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.svg" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.policy"; do
     [[ -f "${f}" ]] || { echo "[!] 누락: ${f}" >&2; exit 1; }
 done
 
@@ -197,11 +198,13 @@ build_updater() {
     mkdir -p "${dir}/DEBIAN" "${dir}/usr/bin" "${dir}/usr/lib/mungtaengi-updater" \
              "${dir}/usr/share/applications" \
              "${dir}/usr/share/icons/hicolor/scalable/apps" \
+             "${dir}/usr/share/polkit-1/actions" \
              "${dir}/usr/share/doc/${pkg}"
     install -m 755 "${src}/files/mungtaengi-updater" "${dir}/usr/bin/mungtaengi-updater"
     install -m 755 "${src}/files/apply-updates.sh" "${dir}/usr/lib/mungtaengi-updater/apply-updates.sh"
     install -m 644 "${src}/files/mungtaengi-updater.desktop" "${dir}/usr/share/applications/mungtaengi-updater.desktop"
     install -m 644 "${src}/files/mungtaengi-updater.svg" "${dir}/usr/share/icons/hicolor/scalable/apps/mungtaengi-updater.svg"
+    install -m 644 "${src}/files/uk.opencard.mungtaengi.updater.policy" "${dir}/usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy"
     copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
     render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" UPDATER_VERSION "${UPDATER_VERSION}"
     install -m 755 "${src}/postinst" "${dir}/DEBIAN/postinst"
@@ -216,13 +219,17 @@ Section: admin
 Priority: optional
 Homepage: ${HOMEPAGE}
 Depends: python3 (>= 3.9), python3-tk, apt, pkexec | policykit-1
-Recommends: polkitd
+Recommends: polkitd, mate-polkit | lxpolkit
 Description: Mungtaengi Updater — 뭉탱이 리눅스 공식 업데이트 GUI
  케인 밈 컨셉의 뭉탱이 리눅스 업데이트 관리자입니다.
- apt.opencard.uk 저장소의 패키지 변경사항을 확인하고, pkexec 권한으로
- apt-get update && apt-get upgrade 를 실행하며 진행 로그를 보여 줍니다.
+ apt.opencard.uk 저장소의 패키지 변경사항을 확인하고, polkit(pkexec) 또는
+ Tkinter 비밀번호 창 + sudo로 apt-get update && apt-get upgrade 를 실행하며
+ 진행 로그를 보여 줍니다.
  .
   · 앱 메뉴 > 시스템 > 뭉탱이 업데이터
+  · polkit 정책(uk.opencard.mungtaengi.updater.policy) 포함 — XFCE에 별도
+    인증 에이전트가 없으면 설치된 에이전트를 자동으로 띄우고, 안 되면
+    비밀번호 입력 창으로 안전하게 sudo를 사용합니다.
   · Python3 + Tkinter(데비안 XFCE 기본 의존성) · 추가 런타임 의존성 없음
 EOF
     finalize "${dir}" "${outdir}" "${pkg}_${UPDATER_VERSION}_all.deb"
