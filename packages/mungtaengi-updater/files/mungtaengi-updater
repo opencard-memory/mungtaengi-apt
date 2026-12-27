@@ -974,6 +974,8 @@ def run_gui():
             self._launch_attempt("sudo_pw", pw)
 
         def _on_update_done(self, rc):
+            # 작업이 끝나면(성공·취소·실패 모두) 버튼과 진행바를 먼저 풀어 준다
+            self._set_busy(False)
             if rc == 0:
                 self.pw_attempts = 0
                 self._append_log("─" * 48, "cmd")
