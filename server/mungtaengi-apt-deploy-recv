@@ -1,0 +1,18 @@
+#!/bin/sh
+# 뭉탱이 APT 저장소 GitHub Actions 배포 전용 SSH forced-command 진입점 (dc01)
+#
+# /home/ubuntu/.ssh/authorized_keys 예:
+#   restrict,command="/usr/local/sbin/mungtaengi-apt-deploy-recv" ssh-ed25519 AAAA... github-actions:mungtaengi-apt
+#
+# ubuntu 권한으로 실행되어 stdin 으로 들어온 배포 페이로드(tar.gz)를 임시 파일에 받은 뒤,
+# root 수신기(/usr/local/sbin/mungtaengi-apt-deploy)에 파일 경로를 넘겨 실행한다.
+# (dc01 sudoers 의 use_pty 때문에 바이너리 stdin 을 sudo 로 바로 넘기면 깨지므로 파일로 스풀한다.)
+set -eu
+umask 077
+TMP="$(mktemp /tmp/mungtaengi-apt-deploy.XXXXXX)"
+trap 'rm -f "$TMP"' EXIT INT TERM
+cat > "$TMP"
+chmod 600 "$TMP"
+rc=0
+sudo -n /usr/local/sbin/mungtaengi-apt-deploy "$TMP" || rc=$?
+exit "$rc"

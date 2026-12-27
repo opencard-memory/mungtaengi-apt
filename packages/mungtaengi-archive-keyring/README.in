@@ -1,0 +1,6 @@
+뭉탱이 리눅스 공식 APT 저장소 (https://apt.opencard.uk) 서명 공개키
+
+  키 지문: @KEY_FPR@
+  이름    : Mungtaengi Linux Archive Signing Key <apt@opencard.uk>
+  키링    : /usr/share/keyrings/mungtaengi-archive-keyring.gpg
+  소스    : /etc/apt/sources.list.d/mungtaengi.sources (DEB822, Signed-By 지정)

@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# 뭉탱이 리눅스 APT 저장소(apt.opencard.uk)용 .deb 빌드
+#   mungtaengi-archive-keyring · mungtaengi-release · mungtaengi-updater
+#
+# 사용법 (root 필요 없음 · dpkg-deb 가 있는 Debian/Ubuntu/CI 러너에서 실행):
+#   ./scripts/build-debs.sh
+#
+# 결과물:
+#   dist/pool/main/m/<패키지>/<패키지>_<버전>_all.deb   (APT pool 레이아웃 그대로)
+#
+# 환경변수:
+#   DIST_DIR            출력 루트 (기본: <repo>/dist)
+#   KEYRING_VERSION     mungtaengi-archive-keyring 버전 덮어쓰기 (기본: packages/.../VERSION)
+#   RELEASE_VERSION     mungtaengi-release 버전 덮어쓰기
+#   UPDATER_VERSION     mungtaengi-updater 버전 덮어쓰기
+#   MUNGTAENGI_KEY_FPR  서명 키 지문 (기본 18F1D7859B5F2D3276045394AC11CBFA485040E0)
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+PACKAGES_DIR="${REPO_ROOT}/packages"
+KEYS_DIR="${REPO_ROOT}/keys"
+WEB_DIR="${REPO_ROOT}/web"
+
+MAINTAINER="Mungtaengi Linux Archive <apt@opencard.uk>"
+HOMEPAGE="https://apt.opencard.uk/"
+KEY_FPR="${MUNGTAENGI_KEY_FPR:-18F1D7859B5F2D3276045394AC11CBFA485040E0}"
+
+key_fpr_spaced() {
+    printf '%s' "$1" | sed 's/.\{4\}/& /g; s/ $//'
+}
+
+version_of() {
+    local pkg="$1" override="$2"
+    if [[ -n "${override}" ]]; then
+        printf '%s' "${override}"
+    else
+        tr -d ' \t\r\n' < "${PACKAGES_DIR}/${pkg}/VERSION"
+    fi
+}
+
+KEYRING_VERSION="$(version_of mungtaengi-archive-keyring "${KEYRING_VERSION:-}")"
+RELEASE_VERSION="$(version_of mungtaengi-release "${RELEASE_VERSION:-}")"
+UPDATER_VERSION="$(version_of mungtaengi-updater "${UPDATER_VERSION:-}")"
+
+DIST_DIR="${DIST_DIR:-${REPO_ROOT}/dist}"
+POOL_DIR="${DIST_DIR}/pool/main"
+BUILD_DIR="${DIST_DIR}/build"
+
+command -v dpkg-deb >/dev/null || { echo "[!] dpkg-deb 가 필요합니다 (apt-get install dpkg)" >&2; exit 1; }
+for f in "${KEYS_DIR}/mungtaengi-archive-keyring.gpg" "${KEYS_DIR}/mungtaengi-archive-keyring.asc" \
+         "${WEB_DIR}/mungtaengi.sources" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/apply-updates.sh" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.desktop" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.svg"; do
+    [[ -f "${f}" ]] || { echo "[!] 누락: ${f}" >&2; exit 1; }
+done
+
+rm -rf "${BUILD_DIR}" "${DIST_DIR}/pool"
+mkdir -p "${BUILD_DIR}" "${POOL_DIR}"
+
+# 템플릿의 @PLACEHOLDER@ 치환 (bash 문자열에서 & 와 \ 를 안전하게 이스케이프)
+render() {
+    local src="$1" dst="$2"; shift 2
+    local expr=""
+    while [[ $# -gt 0 ]]; do
+        local key="$1" val="$2"; shift 2
+        local esc="${val//\\/\\\\}"; esc="${esc//&/\\&}"; esc="${esc//|/\\|}"
+        if [[ -n "${expr}" ]]; then expr+="; "; fi
+        expr+="s|@${key}@|${esc}|g"
+    done
+    sed -e "${expr}" "${src}" > "${dst}"
+}
+
+copyright_text() {
+    local pkg="$1"
+    cat <<EOF
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ${pkg}
+Upstream-Contact: Mungtaengi Linux Archive <apt@opencard.uk>
+Source: ${HOMEPAGE}
+
+Files: *
+Copyright: 2026 Mungtaengi Linux Project (이지훈)
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in
+ all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ THE SOFTWARE.
+EOF
+}
+
+installed_size() {
+    du -sk --exclude=DEBIAN "$1" | awk '{print $1}'
+}
+
+finalize() {
+    local staging="$1" outdir="$2" debname="$3"
+    mkdir -p "${outdir}"
+    chmod 755 "${staging}" "${staging}/DEBIAN"
+    chmod 644 "${staging}/DEBIAN/control"
+    for s in preinst postinst prerm postrm; do
+        [[ -f "${staging}/DEBIAN/${s}" ]] && chmod 755 "${staging}/DEBIAN/${s}"
+    done
+    dpkg-deb --root-owner-group -Zxz --build "${staging}" "${outdir}/${debname}" >/dev/null
+    echo "[deb] ${outdir}/${debname} ($(stat -c%s "${outdir}/${debname}") B)"
+}
+
+# ---------------------------------------------------------------------------
+# 1) mungtaengi-archive-keyring
+# ---------------------------------------------------------------------------
+build_keyring() {
+    local pkg="mungtaengi-archive-keyring" src="${PACKAGES_DIR}/mungtaengi-archive-keyring"
+    local dir="${BUILD_DIR}/${pkg}" outdir="${POOL_DIR}/m/${pkg}"
+    mkdir -p "${dir}/DEBIAN" "${dir}/usr/share/keyrings" \
+             "${dir}/etc/apt/sources.list.d" \
+             "${dir}/usr/share/doc/${pkg}"
+    install -m 644 "${KEYS_DIR}/mungtaengi-archive-keyring.gpg" "${dir}/usr/share/keyrings/mungtaengi-archive-keyring.gpg"
+    install -m 644 "${KEYS_DIR}/mungtaengi-archive-keyring.asc" "${dir}/usr/share/keyrings/mungtaengi-archive-keyring.asc"
+    install -m 644 "${WEB_DIR}/mungtaengi.sources" "${dir}/etc/apt/sources.list.d/mungtaengi.sources"
+    copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
+    render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" \
+        KEY_FPR "${KEY_FPR}" KEY_FPR_SPACED "$(key_fpr_spaced "${KEY_FPR}")"
+    install -m 755 "${src}/postinst" "${dir}/DEBIAN/postinst"
+    cat > "${dir}/DEBIAN/control" <<EOF
+Package: ${pkg}
+Version: ${KEYRING_VERSION}
+Architecture: all
+Maintainer: ${MAINTAINER}
+Installed-Size: $(installed_size "${dir}")
+Section: misc
+Priority: optional
+Homepage: ${HOMEPAGE}
+Description: Mungtaengi Linux APT archive signing key and repository config
+ 뭉탱이 리눅스 공식 APT 저장소(https://apt.opencard.uk)의 GPG 서명 공개키와
+ DEB822 소스 설정(/etc/apt/sources.list.d/mungtaengi.sources)을 설치합니다.
+ .
+ 키: Mungtaengi Linux Archive Signing Key <apt@opencard.uk>
+ 지문: ${KEY_FPR}
+EOF
+    finalize "${dir}" "${outdir}" "${pkg}_${KEYRING_VERSION}_all.deb"
+}
+
+# ---------------------------------------------------------------------------
+# 2) mungtaengi-release (버전 메타 패키지)
+# ---------------------------------------------------------------------------
+build_release() {
+    local pkg="mungtaengi-release" src="${PACKAGES_DIR}/mungtaengi-release"
+    local dir="${BUILD_DIR}/${pkg}" outdir="${POOL_DIR}/m/${pkg}"
+    mkdir -p "${dir}/DEBIAN" "${dir}/etc" "${dir}/usr/share/doc/${pkg}"
+    render "${src}/mungtaengi-release.in" "${dir}/etc/mungtaengi-release" KEY_FPR "${KEY_FPR}"
+    copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
+    render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" RELEASE_VERSION "${RELEASE_VERSION}"
+    cat > "${dir}/DEBIAN/control" <<EOF
+Package: ${pkg}
+Version: ${RELEASE_VERSION}
+Architecture: all
+Maintainer: ${MAINTAINER}
+Installed-Size: $(installed_size "${dir}")
+Section: metapackages
+Priority: optional
+Homepage: ${HOMEPAGE}
+Depends: mungtaengi-archive-keyring (>= ${KEYRING_VERSION}), mungtaengi-updater (>= ${UPDATER_VERSION})
+Description: Mungtaengi Linux release metapackage
+ 뭉탱이 리눅스 릴리즈 메타 패키지입니다. 버전 정보(/etc/mungtaengi-release)를
+ 설치하고 공식 APT 저장소 키링과 뭉탱이 업데이터를 함께 설치합니다.
+ .
+  VERSION="1.0 (Yuringesung)" · Suite=stable · https://apt.opencard.uk
+EOF
+    finalize "${dir}" "${outdir}" "${pkg}_${RELEASE_VERSION}_all.deb"
+}
+
+# ---------------------------------------------------------------------------
+# 3) mungtaengi-updater (케인 밈 컨셉 GUI 업데이터)
+# ---------------------------------------------------------------------------
+build_updater() {
+    local pkg="mungtaengi-updater" src="${PACKAGES_DIR}/mungtaengi-updater"
+    local dir="${BUILD_DIR}/${pkg}" outdir="${POOL_DIR}/m/${pkg}"
+    mkdir -p "${dir}/DEBIAN" "${dir}/usr/bin" "${dir}/usr/lib/mungtaengi-updater" \
+             "${dir}/usr/share/applications" \
+             "${dir}/usr/share/icons/hicolor/scalable/apps" \
+             "${dir}/usr/share/doc/${pkg}"
+    install -m 755 "${src}/files/mungtaengi-updater" "${dir}/usr/bin/mungtaengi-updater"
+    install -m 755 "${src}/files/apply-updates.sh" "${dir}/usr/lib/mungtaengi-updater/apply-updates.sh"
+    install -m 644 "${src}/files/mungtaengi-updater.desktop" "${dir}/usr/share/applications/mungtaengi-updater.desktop"
+    install -m 644 "${src}/files/mungtaengi-updater.svg" "${dir}/usr/share/icons/hicolor/scalable/apps/mungtaengi-updater.svg"
+    copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
+    render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" UPDATER_VERSION "${UPDATER_VERSION}"
+    install -m 755 "${src}/postinst" "${dir}/DEBIAN/postinst"
+    cp "${dir}/DEBIAN/postinst" "${dir}/DEBIAN/postrm"
+    cat > "${dir}/DEBIAN/control" <<EOF
+Package: ${pkg}
+Version: ${UPDATER_VERSION}
+Architecture: all
+Maintainer: ${MAINTAINER}
+Installed-Size: $(installed_size "${dir}")
+Section: admin
+Priority: optional
+Homepage: ${HOMEPAGE}
+Depends: python3 (>= 3.9), python3-tk, apt, pkexec | policykit-1
+Recommends: polkitd
+Description: Mungtaengi Updater — 뭉탱이 리눅스 공식 업데이트 GUI
+ 케인 밈 컨셉의 뭉탱이 리눅스 업데이트 관리자입니다.
+ apt.opencard.uk 저장소의 패키지 변경사항을 확인하고, pkexec 권한으로
+ apt-get update && apt-get upgrade 를 실행하며 진행 로그를 보여 줍니다.
+ .
+  · 앱 메뉴 > 시스템 > 뭉탱이 업데이터
+  · Python3 + Tkinter(데비안 XFCE 기본 의존성) · 추가 런타임 의존성 없음
+EOF
+    finalize "${dir}" "${outdir}" "${pkg}_${UPDATER_VERSION}_all.deb"
+}
+
+build_keyring
+build_updater
+build_release
+
+echo "[done] .deb 3종 빌드 완료 → ${POOL_DIR}"
+find "${POOL_DIR}" -name '*.deb' -printf '  %p\n' | sort

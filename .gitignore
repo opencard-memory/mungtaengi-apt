@@ -1,0 +1,22 @@
+# 빌드/배포 산출물
+dist/
+__pycache__/
+*.pyc
+
+# 로컬 스풀·임시 파일
+*.tmp
+.DS_Store
+
+# 절대 커밋 금지 (비밀키·토큰·환경 파일)
+secrets/
+deploy_key/
+gnupg/
+*.env
+!*.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
