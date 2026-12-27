@@ -510,7 +510,9 @@ class RepoTest(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertTrue(res["dry_run"])
         pkg = res["packages"]
-        self.assertEqual(len(pkg["added"]) + len(pkg["unchanged"]) + len(pkg["kept_equivalent"]) + len(pkg["replaced"]), 3)
+        expected_debs = len(list((self.dist / "pool/main/m").glob("*/*.deb")))
+        self.assertEqual(expected_debs, 4)
+        self.assertEqual(len(pkg["added"]) + len(pkg["unchanged"]) + len(pkg["kept_equivalent"]) + len(pkg["replaced"]), expected_debs)
         unknown = set(res["web"]["updated"]) | set(res["web"]["unchanged"])
         self.assertTrue(unknown <= {"index.html", "style.css", "app.js", "favicon.svg", "robots.txt",
                                     "sitemap.xml", "install.sh", "mungtaengi.sources"})
