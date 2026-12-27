@@ -1,0 +1,89 @@
+name: Deploy APT repository (dc01)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-mungtaengi-apt
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Security scan (no private keys or tokens)
+        run: bash scripts/security-scan.sh
+
+      - name: Build .deb packages and validate
+        run: |
+          set -euo pipefail
+          bash scripts/build-debs.sh
+          for f in dist/pool/main/m/*/*.deb; do
+            echo "== $f"
+            dpkg-deb --info "$f"
+            dpkg-deb --contents "$f"
+          done
+
+      - name: Run repository tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Make deploy payload
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: bash scripts/make-payload.sh
+
+      - name: Dry-run payload check (compare with dc01)
+        run: python3 server/mungtaengi-apt-deploy.py --dry-run dist/deploy-payload.tar.gz
+
+      - name: Configure SSH deploy key
+        env:
+          DC01_HOST: ${{ secrets.DC01_HOST }}
+          DC01_SSH_KEY: ${{ secrets.DC01_SSH_KEY }}
+          DC01_KNOWN_HOSTS: ${{ secrets.DC01_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          host="${DC01_HOST:-koreabrawl.duckdns.org}"
+          if [[ -z "${DC01_SSH_KEY:-}" ]]; then
+            echo "::error::DC01_SSH_KEY secret is missing"; exit 1
+          fi
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DC01_SSH_KEY" > "$HOME/.ssh/dc01_deploy"
+          chmod 600 "$HOME/.ssh/dc01_deploy"
+          if [[ -n "${DC01_KNOWN_HOSTS:-}" ]]; then
+            printf '%s\n' "$DC01_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          else
+            ssh-keyscan -t ed25519 "$host" > "$HOME/.ssh/known_hosts" 2>/dev/null
+          fi
+          chmod 644 "$HOME/.ssh/known_hosts"
+          # 키가 실제로 로드되는지 확인 (개인키 내용은 출력하지 않음)
+          ssh-keygen -y -f "$HOME/.ssh/dc01_deploy" >/dev/null
+
+      - name: Deploy to dc01 (apt.opencard.uk)
+        env:
+          DC01_HOST: ${{ secrets.DC01_HOST }}
+          DC01_USER: ${{ secrets.DC01_USER }}
+        run: |
+          set -euo pipefail
+          export DC01_HOST="${DC01_HOST:-koreabrawl.duckdns.org}"
+          export DC01_USER="${DC01_USER:-ubuntu}"
+          export DC01_SSH_KEY_FILE="$HOME/.ssh/dc01_deploy"
+          export DC01_KNOWN_HOSTS_FILE="$HOME/.ssh/known_hosts"
+          bash scripts/deploy.sh
+
+      - name: Healthcheck https://apt.opencard.uk
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          sudo -E bash scripts/healthcheck.sh
