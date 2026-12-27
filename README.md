@@ -47,7 +47,7 @@
 | 패키지 | 버전 | 설명 |
 |---|---|---|
 | `mungtaengi-archive-keyring` | `2026.12.27` | 저장소 GPG 공개키(`/usr/share/keyrings/mungtaengi-archive-keyring.gpg(.asc)`)와 DEB822 소스(`/etc/apt/sources.list.d/mungtaengi.sources`) |
-| `mungtaengi-release` | `1.0` | 뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지 (`/etc/mungtaengi-release`), 키링·업데이터 의존 |
+| `mungtaengi-release` | `1.1` | 뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지 (`/etc/mungtaengi-release`), 키링·업데이터 의존 |
 | `mungtaengi-updater` | `1.0.1` | 케인 밈 컨셉 업데이트 GUI (`시스템 > 뭉탱이 업데이터`), `pkexec` 로 `apt-get update && apt-get upgrade` |
 
 설치:
@@ -62,6 +62,7 @@ sudo sh -c "$(curl -fsSL https://apt.opencard.uk/install.sh)"
 
 1. `packages/<패키지>/` 의 파일을 수정한다. 예: `packages/mungtaengi-updater/files/mungtaengi-updater`
 2. `packages/<패키지>/VERSION` 을 올린다 (예: `1.0.0` → `1.0.1`).
+   - `mungtaengi-release` 의 Depends 하한은 `packages/mungtaengi-release/DEPENDS_MIN_KEYRING`·`DEPENDS_MIN_UPDATER` 에 고정되어 있어서, 다른 패키지 버전만 올려도 release 패키지 control 이 저절로 바뀌지 않는다. 하한을 올릴 때는 `RELEASE_VERSION` 도 같이 올린다.
    - 버전을 그대로 두고 내용만 바꾸면 수신기가 경고를 남기고 같은 파일을 **교체**합니다. 배포된 `.deb` 는 nginx·CDN 캐시가 길어서 **버전을 올리는 것을 권장**합니다.
 3. `main` 에 push (또는 Actions 탭에서 `Deploy APT repository` → Run workflow).
 4. Actions 가 `.deb` 빌드·검증 → dc01 동기화 → `publish.sh` 로 인덱스·서명 갱신 → 헬스체크까지 자동으로 끝냅니다.

@@ -42,6 +42,10 @@ version_of() {
 KEYRING_VERSION="$(version_of mungtaengi-archive-keyring "${KEYRING_VERSION:-}")"
 RELEASE_VERSION="$(version_of mungtaengi-release "${RELEASE_VERSION:-}")"
 UPDATER_VERSION="$(version_of mungtaengi-updater "${UPDATER_VERSION:-}")"
+# mungtaengi-release 의 Depends 하한 — 다른 패키지 버전이 올라가도 여기 적힌 하한은 고정이라
+# 기존 release 패키지의 control 이 저절로 바뀌지 않는다 (바꾸려면 이 파일들과 RELEASE_VERSION 을 함께 올린다).
+RELEASE_DEP_KEYRING_MIN="$(tr -d ' \t\r\n' < "${PACKAGES_DIR}/mungtaengi-release/DEPENDS_MIN_KEYRING")"
+RELEASE_DEP_UPDATER_MIN="$(tr -d ' \t\r\n' < "${PACKAGES_DIR}/mungtaengi-release/DEPENDS_MIN_UPDATER")"
 
 DIST_DIR="${DIST_DIR:-${REPO_ROOT}/dist}"
 POOL_DIR="${DIST_DIR}/pool/main"
@@ -174,7 +178,7 @@ Installed-Size: $(installed_size "${dir}")
 Section: metapackages
 Priority: optional
 Homepage: ${HOMEPAGE}
-Depends: mungtaengi-archive-keyring (>= ${KEYRING_VERSION}), mungtaengi-updater (>= ${UPDATER_VERSION})
+Depends: mungtaengi-archive-keyring (>= ${RELEASE_DEP_KEYRING_MIN}), mungtaengi-updater (>= ${RELEASE_DEP_UPDATER_MIN})
 Description: Mungtaengi Linux release metapackage
  뭉탱이 리눅스 릴리즈 메타 패키지입니다. 버전 정보(/etc/mungtaengi-release)를
  설치하고 공식 APT 저장소 키링과 뭉탱이 업데이터를 함께 설치합니다.

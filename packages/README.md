@@ -9,7 +9,9 @@ packages/
 │   ├── README.in                설치되는 /usr/share/doc/.../README 템플릿 (@KEY_FPR@)
 │   └── postinst
 ├── mungtaengi-release/           버전 메타 패키지 (/etc/mungtaengi-release)
-│   ├── VERSION                  1.0
+│   ├── VERSION                  1.1
+│   ├── DEPENDS_MIN_KEYRING      2026.12.27  (Depends 하한 — 다른 패키지 버전이 올라도 안 바뀜)
+│   ├── DEPENDS_MIN_UPDATER      1.0.0
 │   ├── mungtaengi-release.in    @KEY_FPR@
 │   └── README.in                @RELEASE_VERSION@
 └── mungtaengi-updater/           뭉탱이 업데이터 GUI (Tkinter)
