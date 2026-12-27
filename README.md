@@ -48,7 +48,7 @@
 |---|---|---|
 | `mungtaengi-archive-keyring` | `2026.12.27` | 저장소 GPG 공개키(`/usr/share/keyrings/mungtaengi-archive-keyring.gpg(.asc)`)와 DEB822 소스(`/etc/apt/sources.list.d/mungtaengi.sources`) |
 | `mungtaengi-release` | `1.0` | 뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지 (`/etc/mungtaengi-release`), 키링·업데이터 의존 |
-| `mungtaengi-updater` | `1.0.0` | 케인 밈 컨셉 업데이트 GUI (`시스템 > 뭉탱이 업데이터`), `pkexec` 로 `apt-get update && apt-get upgrade` |
+| `mungtaengi-updater` | `1.0.1` | 케인 밈 컨셉 업데이트 GUI (`시스템 > 뭉탱이 업데이터`), `pkexec` 로 `apt-get update && apt-get upgrade` |
 
 설치:
 

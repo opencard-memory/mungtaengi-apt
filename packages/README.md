@@ -13,7 +13,7 @@ packages/
 │   ├── mungtaengi-release.in    @KEY_FPR@
 │   └── README.in                @RELEASE_VERSION@
 └── mungtaengi-updater/           뭉탱이 업데이터 GUI (Tkinter)
-    ├── VERSION                  1.0.0
+    ├── VERSION                  1.0.1
     ├── README.in                @UPDATER_VERSION@
     ├── postinst
     └── files/
