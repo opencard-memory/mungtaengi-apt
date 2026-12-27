@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 뭉탱이 리눅스 APT 저장소(apt.opencard.uk)용 .deb 빌드
-#   mungtaengi-archive-keyring · mungtaengi-release · mungtaengi-updater
+#   mungtaengi-archive-keyring · mungtaengi-release · mungtaengi-updater · mungtaengi-defender
 #
 # 사용법 (root 필요 없음 · dpkg-deb 가 있는 Debian/Ubuntu/CI 러너에서 실행):
 #   ./scripts/build-debs.sh
@@ -13,6 +13,7 @@
 #   KEYRING_VERSION     mungtaengi-archive-keyring 버전 덮어쓰기 (기본: packages/.../VERSION)
 #   RELEASE_VERSION     mungtaengi-release 버전 덮어쓰기
 #   UPDATER_VERSION     mungtaengi-updater 버전 덮어쓰기
+#   DEFENDER_VERSION    mungtaengi-defender 버전 덮어쓰기
 #   MUNGTAENGI_KEY_FPR  서명 키 지문 (기본 18F1D7859B5F2D3276045394AC11CBFA485040E0)
 set -euo pipefail
 
@@ -42,10 +43,12 @@ version_of() {
 KEYRING_VERSION="$(version_of mungtaengi-archive-keyring "${KEYRING_VERSION:-}")"
 RELEASE_VERSION="$(version_of mungtaengi-release "${RELEASE_VERSION:-}")"
 UPDATER_VERSION="$(version_of mungtaengi-updater "${UPDATER_VERSION:-}")"
+DEFENDER_VERSION="$(version_of mungtaengi-defender "${DEFENDER_VERSION:-}")"
 # mungtaengi-release 의 Depends 하한 — 다른 패키지 버전이 올라가도 여기 적힌 하한은 고정이라
 # 기존 release 패키지의 control 이 저절로 바뀌지 않는다 (바꾸려면 이 파일들과 RELEASE_VERSION 을 함께 올린다).
 RELEASE_DEP_KEYRING_MIN="$(tr -d ' \t\r\n' < "${PACKAGES_DIR}/mungtaengi-release/DEPENDS_MIN_KEYRING")"
 RELEASE_DEP_UPDATER_MIN="$(tr -d ' \t\r\n' < "${PACKAGES_DIR}/mungtaengi-release/DEPENDS_MIN_UPDATER")"
+RELEASE_DEP_DEFENDER_MIN="$(tr -d ' \t\r\n' < "${PACKAGES_DIR}/mungtaengi-release/DEPENDS_MIN_DEFENDER")"
 
 DIST_DIR="${DIST_DIR:-${REPO_ROOT}/dist}"
 POOL_DIR="${DIST_DIR}/pool/main"
@@ -62,7 +65,13 @@ for f in "${KEYS_DIR}/mungtaengi-archive-keyring.gpg" "${KEYS_DIR}/mungtaengi-ar
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.svg" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater-check.sudoers" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.policy" \
-         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.check.policy"; do
+         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.check.policy" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-defender" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-uac" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-uac-sudo-askpass" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-uac.sh" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-defender.desktop" \
+         "${PACKAGES_DIR}/mungtaengi-defender/files/mungtaengi-defender.svg"; do
     [[ -f "${f}" ]] || { echo "[!] 누락: ${f}" >&2; exit 1; }
 done
 
@@ -183,10 +192,10 @@ Installed-Size: $(installed_size "${dir}")
 Section: metapackages
 Priority: optional
 Homepage: ${HOMEPAGE}
-Depends: mungtaengi-archive-keyring (>= ${RELEASE_DEP_KEYRING_MIN}), mungtaengi-updater (>= ${RELEASE_DEP_UPDATER_MIN}), wine, obs-studio, obs-plugins
+Depends: mungtaengi-archive-keyring (>= ${RELEASE_DEP_KEYRING_MIN}), mungtaengi-updater (>= ${RELEASE_DEP_UPDATER_MIN}), mungtaengi-defender (>= ${RELEASE_DEP_DEFENDER_MIN}), wine, obs-studio, obs-plugins
 Description: Mungtaengi Linux release metapackage
  뭉탱이 리눅스 릴리즈 메타 패키지입니다. 버전 정보(/etc/mungtaengi-release)를
- 설치하고 공식 APT 저장소 키링과 뭉탱이 업데이터를 함께 설치합니다.
+ 설치하고 공식 APT 저장소 키링·뭉탱이 업데이터·뭉탱이 Defender(보안 센터 + mungtaengi-uac)를 함께 설치합니다.
  Wine(Windows 앱 호환)과 OBS Studio(화면 녹화·방송)도 기본으로 함께 설치합니다.
  .
   VERSION="1.0 (Yuringesung)" · Suite=stable · https://apt.opencard.uk
@@ -249,9 +258,58 @@ EOF
     finalize "${dir}" "${outdir}" "${pkg}_${UPDATER_VERSION}_all.deb"
 }
 
+# ---------------------------------------------------------------------------
+# 4) mungtaengi-defender (보안 센터 GUI/CLI) + mungtaengi-uac (사용자 계정 컨트롤 스타일)
+# ---------------------------------------------------------------------------
+build_defender() {
+    local pkg="mungtaengi-defender" src="${PACKAGES_DIR}/mungtaengi-defender"
+    local dir="${BUILD_DIR}/${pkg}" outdir="${POOL_DIR}/m/${pkg}"
+    mkdir -p "${dir}/DEBIAN" "${dir}/usr/bin" "${dir}/usr/lib/mungtaengi-uac" \
+             "${dir}/etc/profile.d" "${dir}/usr/share/applications" \
+             "${dir}/usr/share/icons/hicolor/scalable/apps" \
+             "${dir}/usr/share/doc/${pkg}"
+    install -m 755 "${src}/files/mungtaengi-defender" "${dir}/usr/bin/mungtaengi-defender"
+    install -m 755 "${src}/files/mungtaengi-uac" "${dir}/usr/bin/mungtaengi-uac"
+    install -m 755 "${src}/files/mungtaengi-uac-sudo-askpass" "${dir}/usr/lib/mungtaengi-uac/sudo-askpass"
+    install -m 644 "${src}/files/mungtaengi-uac.sh" "${dir}/etc/profile.d/mungtaengi-uac.sh"
+    install -m 644 "${src}/files/mungtaengi-defender.desktop" "${dir}/usr/share/applications/mungtaengi-defender.desktop"
+    install -m 644 "${src}/files/mungtaengi-defender.svg" "${dir}/usr/share/icons/hicolor/scalable/apps/mungtaengi-defender.svg"
+    copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
+    render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" DEFENDER_VERSION "${DEFENDER_VERSION}"
+    install -m 755 "${src}/postinst" "${dir}/DEBIAN/postinst"
+    install -m 755 "${src}/postrm" "${dir}/DEBIAN/postrm"
+    cat > "${dir}/DEBIAN/control" <<EOF
+Package: ${pkg}
+Version: ${DEFENDER_VERSION}
+Architecture: all
+Maintainer: ${MAINTAINER}
+Installed-Size: $(installed_size "${dir}")
+Section: admin
+Priority: optional
+Homepage: ${HOMEPAGE}
+Depends: python3 (>= 3.10), python3-tk, ca-certificates
+Recommends: fonts-nanum | fonts-noto-cjk
+Suggests: sudo
+Description: Mungtaengi Defender — 뭉탱이 리눅스 보안 센터 (바이러스 및 위협 방지) + mungtaengi-uac
+ Windows 보안(Windows Defender) 스타일의 뭉탱이 리눅스 보안 앱입니다.
+ · 홈: "조치가 필요하지 않습니다" / "조치 필요" 상태 카드 · 마지막 검사 · 정의 버전
+ · 검사: 빠른 검사 · 전체 검사 · 폴더/파일 지정 · 시스템 영역(관리자, UAC)
+ · 정의 업데이트: https://defender.opencard.uk/api/v1/signatures (EICAR + 오픈소스 악성 해시 피드)
+ · 클라우드 기반 보호(해시 평판 조회) · 자동 샘플 제출(해시·위협명만) · 실시간 감시
+ · 제외(폴더/확장자) · 격리소(zlib 압축 격리/복원/영구 삭제) · 경고 배너 + 팝업([격리]/[제거]/[허용])
+ · mungtaengi-uac: Windows 사용자 계정 컨트롤 스타일 동의 창(--cmd/--confirm/--askpass)
+   + /etc/profile.d/mungtaengi-uac.sh 로 데스크톱 터미널의 일반 sudo <명령> 에 UAC 창을 띄웁니다
+   (sudo -n·-S·-l·-v·-k·-h·--help·--version 등 비대화형·조회 호출과 SSH/비GUI TTY 는 그대로 통과).
+ · 아이콘: 케인 밈 클로버 + 보안 방패 (Icon=mungtaengi-defender)
+ · Python3 + Tkinter 외 추가 런타임 의존성 없음
+EOF
+    finalize "${dir}" "${outdir}" "${pkg}_${DEFENDER_VERSION}_all.deb"
+}
+
 build_keyring
 build_updater
+build_defender
 build_release
 
-echo "[done] .deb 3종 빌드 완료 → ${POOL_DIR}"
+echo "[done] .deb 4종 빌드 완료 → ${POOL_DIR}"
 find "${POOL_DIR}" -name '*.deb' -printf '  %p\n' | sort

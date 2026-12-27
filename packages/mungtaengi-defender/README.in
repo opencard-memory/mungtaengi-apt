@@ -1,0 +1,35 @@
+mungtaengi-defender @DEFENDER_VERSION@ — 뭉탱이 Defender (보안 센터) + mungtaengi-uac (사용자 계정 컨트롤)
+
+뭉탱이 리눅스 기본 보안 앱입니다. Windows 보안(Windows Defender) 스타일의 보안 센터 GUI 와
+CLI, 그리고 Windows 사용자 계정 컨트롤(UAC) 스타일의 동의·비밀번호 창 mungtaengi-uac 를 함께 설치합니다.
+
+  · 보안 센터 GUI (mungtaengi-defender)
+      - 홈: "조치가 필요하지 않습니다" / "조치 필요" 상태 카드, 마지막 검사·파일 수·정의 버전
+      - 바이러스 및 위협 방지: 빠른 검사 · 전체 검사 · 폴더/파일 검사 · 시스템 검사(관리자, UAC)
+      - 위협 발견 시 빨간 배너 + 경고 팝업: [격리] · [제거] · [디바이스에서 허용]
+      - 보호 기록(격리소): 안전한 zlib 압축 격리 · 복원 · 영구 삭제
+      - 설정: 실시간 감시 · 클라우드 기반 보호 · 자동 샘플 제출 · 제외(폴더/확장자)
+      - 케인 밈 감성 문구와 클로버+방패 아이콘 (Icon=mungtaengi-defender)
+  · CLI
+      mungtaengi-defender --quick            빠른 검사 (~/Downloads, ~/Desktop, /tmp, ~/.local/bin)
+      mungtaengi-defender --full             전체 검사 (/)
+      mungtaengi-defender --scan <경로>      폴더/파일 지정 검사
+      mungtaengi-defender --update-defs      정의 업데이트 (https://defender.opencard.uk/api/v1/signatures)
+      mungtaengi-defender --status           상태 요약
+      mungtaengi-defender --version          버전
+      mungtaengi-defender --quarantine-list / --restore <id> / --delete <id>
+      mungtaengi-defender --allow <경로> / --allow-ext .iso / --unallow ...
+  · 클라우드 보호
+      실행 파일·스크립트의 SHA-256 해시를 https://defender.opencard.uk/api/v1/lookup 으로 조회합니다
+      (EICAR 표준 테스트 파일 + 오픈소스 악성 해시 피드 — 매일 04:00 KST 자동 동기화).
+      탐지 리포트는 해시·위협 이름·크기만 전송하며 파일 내용과 전체 경로는 보내지 않습니다.
+  · mungtaengi-uac (Windows UAC 스타일)
+      mungtaengi-uac --cmd "명령" [--app 이름] [--publisher 게시자] [--title 제목]
+      mungtaengi-uac --confirm [--cmd "명령"]      예/아니요 확인만 (예 0 · 아니요 1)
+      mungtaengi-uac --askpass [sudo 프롬프트]     SUDO_ASKPASS 규격 (비밀번호를 stdout 으로)
+      · /usr/lib/mungtaengi-uac/sudo-askpass  — sudo 비밀번호 물을 때 UAC 창
+      · /etc/profile.d/mungtaengi-uac.sh      — 데스크톱 터미널의 일반 sudo <명령> 에 UAC 창
+        (DISPLAY 있고 root 아니며 TTY 인 대화형 호출만 · -n/-S/-l/-v/-k/-K/-h/-V/--help/--version 등
+         비대화형·조회 옵션이나 인자 없는 호출은 원래 sudo 로 그대로 통과)
+  · 로컬 데이터 (~/.local/share/mungtaengi-defender/)
+      signatures.json (정의 캐시) · config.json (설정·제외) · quarantine/ (격리소) · cloud-cache.json

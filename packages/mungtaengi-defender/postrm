@@ -1,0 +1,9 @@
+#!/bin/sh
+# mungtaengi-defender postrm — /etc/bash.bashrc 에 추가한 UAC 래퍼 블록 정리
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if [ -f /etc/bash.bashrc ] && grep -q "mungtaengi-uac.sh" /etc/bash.bashrc; then
+        sed -i '/>>> mungtaengi-uac >>>/,/<<< mungtaengi-uac <<</d' /etc/bash.bashrc || true
+    fi
+fi
+exit 0

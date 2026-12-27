@@ -7,7 +7,7 @@
 - 🌐 라이브: **https://apt.opencard.uk**
 - 🖥 서버: `dc01` (`ubuntu@koreabrawl.duckdns.org`, Oracle Cloud 무료 VM) — Cloudflare Tunnel → nginx `127.0.0.1:8089` → `/srv/mungtaengi-apt`
 - 🔑 서명 키: `Mungtaengi Linux Archive Signing Key <apt@opencard.uk>` · RSA 4096 · 지문 `18F1 D785 9B5F 2D32 7604 5394 AC11 CBFA 4850 40E0`
-- 📦 게시 패키지: `mungtaengi-archive-keyring`, `mungtaengi-release`, `mungtaengi-updater` (자세한 내용은 아래 표)
+- 📦 게시 패키지: `mungtaengi-archive-keyring`, `mungtaengi-release`, `mungtaengi-updater`, `mungtaengi-defender` (자세한 내용은 아래 표)
 
 > 🧩 이 저장소는 원래 `opencard-memory/mungtangei-linux` 의 `web/`·`packaging/`·`assets/apt/` 에 흩어져 있던 APT 저장소 관리를 분리한 것입니다.
 > `mungtangei-linux` 에는 ISO 빌드 오버레이(`assets/apt/`)와 ISO 빌드 워크플로만 남아 있습니다.
@@ -21,6 +21,7 @@
 ├── keys/                              공개 GPG 키 (mungtaengi-archive-keyring.gpg / .asc)
 ├── packages/                          .deb 패키지 소스 (VERSION · 파일 · README.in · postinst)
 │   ├── mungtaengi-archive-keyring/
+│   ├── mungtaengi-defender/
 │   ├── mungtaengi-release/
 │   └── mungtaengi-updater/
 ├── web/                               https://apt.opencard.uk/ 랜딩 + 설치 파일
@@ -47,8 +48,9 @@
 | 패키지 | 버전 | 설명 |
 |---|---|---|
 | `mungtaengi-archive-keyring` | `2026.12.27` | 저장소 GPG 공개키(`/usr/share/keyrings/mungtaengi-archive-keyring.gpg(.asc)`)와 DEB822 소스(`/etc/apt/sources.list.d/mungtaengi.sources`) |
-| `mungtaengi-release` | `1.2` | 뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지 (`/etc/mungtaengi-release`), 키링·업데이터·**Wine**·**OBS Studio**(obs-plugins 포함) 의존 |
+| `mungtaengi-release` | `1.3` | 뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지 (`/etc/mungtaengi-release`), 키링·업데이터·**뭉탱이 Defender**·**Wine**·**OBS Studio**(obs-plugins 포함) 의존 |
 | `mungtaengi-updater` | `1.0.3` | 케인 밈 컨셉 업데이트 GUI (`시스템 > 뭉탱이 업데이터`). 로그인 자동 시작(OOBE 대기 후 창 1회) · 1시간마다 백그라운드 업데이트 확인 알림(무인증 polkit/sudoers) · `pkexec` 로 `apt-get update && apt-get --with-new-pkgs upgrade` |
+| `mungtaengi-defender` | `1.0.0` | Windows 보안 스타일 보안 센터(`mungtaengi-defender`) + Windows UAC 스타일 사용자 계정 컨트롤(`mungtaengi-uac` · `--cmd/--confirm/--askpass` · `/etc/profile.d/mungtaengi-uac.sh` sudo 래퍼). 빠른/전체/지정/시스템 검사 · 정의 업데이트(`defender.opencard.uk`) · 클라우드 해시 평판 조회 · 실시간 감시 · 격리소 · 제외 · 경고 배너/팝업 · 클로버 방패 아이콘 |
 
 설치:
 

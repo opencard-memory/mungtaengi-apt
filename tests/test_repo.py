@@ -4,6 +4,7 @@
 실행: python3 -m unittest discover -s tests -v
 gpg 가 없는 환경에서는 GPG 관련 테스트만 건너뛴다.
 """
+import ast
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -74,7 +75,11 @@ class RepoTest(unittest.TestCase):
                    "scripts/healthcheck.sh", "scripts/security-scan.sh",
                    "server/publish.sh", "server/mungtaengi-apt-deploy-recv", "web/install.sh",
                    "packages/mungtaengi-updater/files/apply-updates.sh",
-                   "packages/mungtaengi-updater/files/check-updates.sh"]
+                   "packages/mungtaengi-updater/files/check-updates.sh",
+                   "packages/mungtaengi-defender/files/mungtaengi-uac.sh",
+                   "packages/mungtaengi-defender/files/mungtaengi-uac-sudo-askpass",
+                   "packages/mungtaengi-defender/postinst",
+                   "packages/mungtaengi-defender/postrm"]
         for s in scripts:
             p = subprocess.run(["bash", "-n", s], cwd=str(ROOT), capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, f"bash -n failed for {s}: {p.stderr}")
@@ -84,6 +89,7 @@ class RepoTest(unittest.TestCase):
             "mungtaengi-archive-keyring": (ROOT / "packages/mungtaengi-archive-keyring/VERSION").read_text().strip(),
             "mungtaengi-release": (ROOT / "packages/mungtaengi-release/VERSION").read_text().strip(),
             "mungtaengi-updater": (ROOT / "packages/mungtaengi-updater/VERSION").read_text().strip(),
+            "mungtaengi-defender": (ROOT / "packages/mungtaengi-defender/VERSION").read_text().strip(),
         }
         for name, ver in expect.items():
             deb = self.dist / "pool" / "main" / "m" / name / f"{name}_{ver}_all.deb"
@@ -159,6 +165,58 @@ class RepoTest(unittest.TestCase):
         updater_src = (ROOT / "packages/mungtaengi-updater/files/mungtaengi-updater").read_text()
         self.assertIn(f'__version__ = "{ver}"', updater_src)
 
+    def test_defender_package_contents(self):
+        ver = (ROOT / "packages/mungtaengi-defender/VERSION").read_text().strip()
+        self.assertEqual(ver, "1.0.0")
+        deb = self.dist / "pool/main/m/mungtaengi-defender" / f"mungtaengi-defender_{ver}_all.deb"
+        self.assertTrue(deb.is_file(), f"missing {deb}")
+        contents = run(["dpkg-deb", "--contents", str(deb)]).stdout
+        for needle in ("/usr/bin/mungtaengi-defender", "/usr/bin/mungtaengi-uac",
+                       "/usr/lib/mungtaengi-uac/sudo-askpass", "/etc/profile.d/mungtaengi-uac.sh",
+                       "/usr/share/applications/mungtaengi-defender.desktop",
+                       "/usr/share/icons/hicolor/scalable/apps/mungtaengi-defender.svg",
+                       "/usr/share/doc/mungtaengi-defender/README",
+                       "/usr/share/doc/mungtaengi-defender/copyright"):
+            self.assertIn(needle, contents)
+        for exe in ("usr/bin/mungtaengi-defender", "usr/bin/mungtaengi-uac", "usr/lib/mungtaengi-uac/sudo-askpass"):
+            line = [l for l in contents.splitlines() if l.rstrip().endswith("/" + exe)][0]
+            self.assertTrue(line.startswith("-rwxr-xr-x"), f"{exe} must be executable: {line}")
+        depends = run(["dpkg-deb", "--field", str(deb), "Depends"]).stdout.strip()
+        self.assertIn("python3-tk", depends)
+        self.assertIn("ca-certificates", depends)
+        with tempfile.TemporaryDirectory() as td:
+            run(["dpkg-deb", "-x", str(deb), td])
+            desktop = (Path(td) / "usr/share/applications/mungtaengi-defender.desktop").read_text()
+            self.assertIn("Exec=/usr/bin/mungtaengi-defender", desktop)
+            self.assertIn("Icon=mungtaengi-defender", desktop)
+            svg = (Path(td) / "usr/share/icons/hicolor/scalable/apps/mungtaengi-defender.svg").read_text()
+            self.assertIn("<svg", svg)
+            # 클로버 + 방패 아이콘 (케인 밈 클로버)
+            self.assertIn("rotate(90 32 32)", svg)
+            self.assertIn("cloverLeaf", svg)
+            for pyf in ("usr/bin/mungtaengi-defender", "usr/bin/mungtaengi-uac"):
+                src = (Path(td) / pyf).read_text()
+                ast.parse(src)
+                self.assertTrue(src.startswith("#!/usr/bin/python3"))
+            profile_sh = (Path(td) / "etc/profile.d/mungtaengi-uac.sh").read_text()
+            self.assertIn("sudo()", profile_sh)
+            self.assertIn("mungtaengi-uac --confirm", profile_sh)
+            self.assertIn("SUDO_ASKPASS=/usr/lib/mungtaengi-uac/sudo-askpass", profile_sh)
+            for flag in ("-n", "-S", "-l", "-v", "-k", "-K", "-h", "-V", "--help", "--version"):
+                self.assertIn(flag, profile_sh)
+            askpass = (Path(td) / "usr/lib/mungtaengi-uac/sudo-askpass").read_text()
+            self.assertIn("mungtaengi-uac --askpass", askpass)
+            readme = (Path(td) / "usr/share/doc/mungtaengi-defender/README").read_text()
+            self.assertIn(f"mungtaengi-defender {ver}", readme)
+            self.assertIn("mungtaengi-uac", readme)
+        with tempfile.TemporaryDirectory() as cd:
+            run(["dpkg-deb", "-e", str(deb), cd])
+            postinst = (Path(cd) / "postinst").read_text()
+            postrm = (Path(cd) / "postrm").read_text()
+        self.assertIn("/etc/bash.bashrc", postinst)
+        self.assertIn("mungtaengi-uac.sh", postinst)
+        self.assertIn("mungtaengi-uac", postrm)
+
     def test_release_depends_include_wine_and_obs(self):
         ver = (ROOT / "packages/mungtaengi-release/VERSION").read_text().strip()
         deb = self.dist / "pool/main/m/mungtaengi-release" / f"mungtaengi-release_{ver}_all.deb"
@@ -170,9 +228,14 @@ class RepoTest(unittest.TestCase):
         self.assertIn(f"mungtaengi-updater (>= {updater_min})", depends)
         updater_ver = (ROOT / "packages/mungtaengi-updater/VERSION").read_text().strip()
         self.assertGreaterEqual(updater_ver, updater_min, "DEPENDS_MIN_UPDATER 보다 낮은 업데이터 버전은 안 됨")
+        defender_min = (ROOT / "packages/mungtaengi-release/DEPENDS_MIN_DEFENDER").read_text().strip()
+        self.assertIn(f"mungtaengi-defender (>= {defender_min})", depends)
+        defender_ver = (ROOT / "packages/mungtaengi-defender/VERSION").read_text().strip()
+        self.assertGreaterEqual(defender_ver, defender_min, "DEPENDS_MIN_DEFENDER 보다 낮은 Defender 버전은 안 됨")
         desc = run(["dpkg-deb", "--field", str(deb), "Description"]).stdout
         self.assertIn("OBS Studio", desc)
         self.assertIn("Wine", desc)
+        self.assertIn("Defender", desc)
 
     def test_keyring_package_contains_keyring_and_sources(self):
         ver = (ROOT / "packages/mungtaengi-archive-keyring/VERSION").read_text().strip()
@@ -198,7 +261,7 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(manifest["fingerprint"], FPR)
         self.assertEqual(manifest["commit"], "a" * 40)
         self.assertEqual(manifest["run_id"], "12345")
-        self.assertEqual(len(manifest["packages"]), 3)
+        self.assertEqual(len(manifest["packages"]), 4)
         for p in manifest["packages"]:
             self.assertRegex(p["filename"], r"^mungtaengi-[a-z0-9][a-z0-9+.-]*_[0-9][A-Za-z0-9.+~:-]*_(all|amd64)\.deb$")
             self.assertEqual(p["sha256"], sha256(self.dist / "pool/main/m" / p["name"] / p["filename"]))

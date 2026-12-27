@@ -1,8 +1,9 @@
 mungtaengi-release @RELEASE_VERSION@ — 뭉탱이 리눅스 버전 메타 패키지
 
 뭉탱이 리눅스 릴리즈 메타 정보(/etc/mungtaengi-release)를 설치하고
-공식 APT 저장소 키링(mungtaengi-archive-keyring)과 업데이터(mungtaengi-updater)를
-함께 끌어옵니다.
+공식 APT 저장소 키링(mungtaengi-archive-keyring) · 업데이터(mungtaengi-updater) ·
+뭉탱이 Defender 보안 센터(mungtaengi-defender + mungtaengi-uac)를 함께 끌어옵니다.
 
   · 기본 탑재: Wine (Windows 앱 호환) · OBS Studio (화면 녹화·방송) + obs-plugins
+  · 기본 보안: Mungtaengi Defender (Windows 보안 스타일 보안 센터 · mungtaengi-uac 사용자 계정 컨트롤)
   · 저장소    : https://apt.opencard.uk (stable · main · amd64)

@@ -8,12 +8,25 @@ packages/
 │   ├── VERSION                  2026.12.27
 │   ├── README.in                설치되는 /usr/share/doc/.../README 템플릿 (@KEY_FPR@)
 │   └── postinst
-├── mungtaengi-release/           버전 메타 패키지 (/etc/mungtaengi-release) · Wine·OBS Studio 기본 탑재
-│   ├── VERSION                  1.2
+├── mungtaengi-release/           버전 메타 패키지 (/etc/mungtaengi-release) · Wine·OBS Studio·Defender 기본 탑재
+│   ├── VERSION                  1.3
 │   ├── DEPENDS_MIN_KEYRING      2026.12.27  (Depends 하한 — 다른 패키지 버전이 올라도 안 바뀜)
 │   ├── DEPENDS_MIN_UPDATER      1.0.3
+│   ├── DEPENDS_MIN_DEFENDER     1.0.0
 │   ├── mungtaengi-release.in    @KEY_FPR@
 │   └── README.in                @RELEASE_VERSION@
+├── mungtaengi-defender/          뭉탱이 Defender 보안 센터 GUI/CLI + mungtaengi-uac (Tkinter)
+│   ├── VERSION                  1.0.0
+│   ├── README.in                @DEFENDER_VERSION@
+│   ├── postinst                 권한 · /etc/bash.bashrc UAC 래퍼 연결 · 메뉴/아이콘 캐시
+│   ├── postrm                   /etc/bash.bashrc UAC 블록 제거
+│   └── files/
+│       ├── mungtaengi-defender          → /usr/bin/mungtaengi-defender (GUI+CLI)
+│       ├── mungtaengi-uac               → /usr/bin/mungtaengi-uac (UAC 스타일 동의 창 --cmd/--confirm/--askpass)
+│       ├── mungtaengi-uac-sudo-askpass  → /usr/lib/mungtaengi-uac/sudo-askpass (SUDO_ASKPASS 도우미)
+│       ├── mungtaengi-uac.sh            → /etc/profile.d/mungtaengi-uac.sh (대화형 sudo UAC 래퍼)
+│       ├── mungtaengi-defender.desktop  → /usr/share/applications/ (Icon=mungtaengi-defender)
+│       └── mungtaengi-defender.svg      → /usr/share/icons/hicolor/scalable/apps/ (클로버 + 방패)
 └── mungtaengi-updater/           뭉탱이 업데이터 GUI (Tkinter) · 자동 시작 · 1시간 주기 백그라운드 확인
     ├── VERSION                  1.0.3
     ├── README.in                @UPDATER_VERSION@

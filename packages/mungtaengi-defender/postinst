@@ -1,0 +1,29 @@
+#!/bin/sh
+# mungtaengi-defender postinst — 권한 정리 · /etc/bash.bashrc UAC 래퍼 연결 · 메뉴/아이콘 캐시 갱신
+set -e
+MARK_BEGIN="# >>> mungtaengi-uac >>>"
+MARK_END="# <<< mungtaengi-uac <<<"
+
+if [ "$1" = "configure" ]; then
+    chmod 755 /usr/bin/mungtaengi-defender /usr/bin/mungtaengi-uac /usr/lib/mungtaengi-uac/sudo-askpass 2>/dev/null || true
+    chmod 644 /etc/profile.d/mungtaengi-uac.sh \
+              /usr/share/applications/mungtaengi-defender.desktop \
+              /usr/share/icons/hicolor/scalable/apps/mungtaengi-defender.svg 2>/dev/null || true
+
+    # 비로그인 대화형 bash (XFCE 터미널 기본) 에서도 sudo UAC 래퍼가 로드되게 /etc/bash.bashrc 에 연결
+    if [ -f /etc/bash.bashrc ] && [ -r /etc/profile.d/mungtaengi-uac.sh ] && ! grep -q "mungtaengi-uac.sh" /etc/bash.bashrc; then
+        {
+            printf '\n%s\n' "${MARK_BEGIN}"
+            printf '%s\n' '[ -r /etc/profile.d/mungtaengi-uac.sh ] && . /etc/profile.d/mungtaengi-uac.sh'
+            printf '%s\n' "${MARK_END}"
+        } >> /etc/bash.bashrc || true
+    fi
+
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+    fi
+fi
+exit 0
