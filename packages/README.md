@@ -8,21 +8,26 @@ packages/
 │   ├── VERSION                  2026.12.27
 │   ├── README.in                설치되는 /usr/share/doc/.../README 템플릿 (@KEY_FPR@)
 │   └── postinst
-├── mungtaengi-release/           버전 메타 패키지 (/etc/mungtaengi-release)
-│   ├── VERSION                  1.1
+├── mungtaengi-release/           버전 메타 패키지 (/etc/mungtaengi-release) · Wine·OBS Studio 기본 탑재
+│   ├── VERSION                  1.2
 │   ├── DEPENDS_MIN_KEYRING      2026.12.27  (Depends 하한 — 다른 패키지 버전이 올라도 안 바뀜)
-│   ├── DEPENDS_MIN_UPDATER      1.0.0
+│   ├── DEPENDS_MIN_UPDATER      1.0.3
 │   ├── mungtaengi-release.in    @KEY_FPR@
 │   └── README.in                @RELEASE_VERSION@
-└── mungtaengi-updater/           뭉탱이 업데이터 GUI (Tkinter)
-    ├── VERSION                  1.0.1
+└── mungtaengi-updater/           뭉탱이 업데이터 GUI (Tkinter) · 자동 시작 · 1시간 주기 백그라운드 확인
+    ├── VERSION                  1.0.3
     ├── README.in                @UPDATER_VERSION@
     ├── postinst
     └── files/
         ├── mungtaengi-updater          → /usr/bin/mungtaengi-updater
-        ├── apply-updates.sh            → /usr/lib/mungtaengi-updater/apply-updates.sh
+        ├── apply-updates.sh            → /usr/lib/mungtaengi-updater/apply-updates.sh (--with-new-pkgs upgrade)
+        ├── check-updates.sh            → /usr/lib/mungtaengi-updater/check-updates.sh (무인증 확인 헬퍼)
         ├── mungtaengi-updater.desktop  → /usr/share/applications/
-        └── mungtaengi-updater.svg      → /usr/share/icons/hicolor/scalable/apps/
+        ├── mungtaengi-updater-autostart.desktop → /etc/xdg/autostart/ (로그인 자동 시작)
+        ├── mungtaengi-updater.svg      → /usr/share/icons/hicolor/scalable/apps/
+        ├── uk.opencard.mungtaengi.updater.policy       → /usr/share/polkit-1/actions/ (apply, auth_admin_keep)
+        ├── uk.opencard.mungtaengi.updater.check.policy → /usr/share/polkit-1/actions/ (check, allow_active=yes)
+        └── mungtaengi-updater-check.sudoers            → /etc/sudoers.d/mungtaengi-updater-check (0440, %sudo NOPASSWD)
 ```
 
 - `VERSION` 파일은 한 줄(예: `1.0.1`)로 적습니다. `control` 의 `Version`, 의존성, 파일 이름이 모두 이 값을 따릅니다.

@@ -1,8 +1,19 @@
 #!/bin/sh
 set -e
 if [ "$1" = "configure" ]; then
-    chmod 755 /usr/bin/mungtaengi-updater /usr/lib/mungtaengi-updater/apply-updates.sh 2>/dev/null || true
-    chmod 644 /usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy 2>/dev/null || true
+    chmod 755 /usr/bin/mungtaengi-updater \
+              /usr/lib/mungtaengi-updater/apply-updates.sh \
+              /usr/lib/mungtaengi-updater/check-updates.sh 2>/dev/null || true
+    chmod 644 /usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy \
+              /usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.check.policy \
+              /etc/xdg/autostart/mungtaengi-updater-autostart.desktop 2>/dev/null || true
+    # sudoers 폴백 규칙: 권한 0440, 깨진 규칙이면 sudo 를 막지 않도록 즉시 제거
+    if [ -f /etc/sudoers.d/mungtaengi-updater-check ]; then
+        chmod 440 /etc/sudoers.d/mungtaengi-updater-check 2>/dev/null || true
+        if command -v visudo >/dev/null 2>&1; then
+            visudo -cqf /etc/sudoers.d/mungtaengi-updater-check >/dev/null 2>&1 || rm -f /etc/sudoers.d/mungtaengi-updater-check
+        fi
+    fi
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database -q /usr/share/applications || true
     fi

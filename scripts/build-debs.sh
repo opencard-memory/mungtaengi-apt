@@ -56,9 +56,13 @@ for f in "${KEYS_DIR}/mungtaengi-archive-keyring.gpg" "${KEYS_DIR}/mungtaengi-ar
          "${WEB_DIR}/mungtaengi.sources" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/apply-updates.sh" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/check-updates.sh" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.desktop" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater-autostart.desktop" \
          "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater.svg" \
-         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.policy"; do
+         "${PACKAGES_DIR}/mungtaengi-updater/files/mungtaengi-updater-check.sudoers" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.policy" \
+         "${PACKAGES_DIR}/mungtaengi-updater/files/uk.opencard.mungtaengi.updater.check.policy"; do
     [[ -f "${f}" ]] || { echo "[!] 누락: ${f}" >&2; exit 1; }
 done
 
@@ -179,10 +183,11 @@ Installed-Size: $(installed_size "${dir}")
 Section: metapackages
 Priority: optional
 Homepage: ${HOMEPAGE}
-Depends: mungtaengi-archive-keyring (>= ${RELEASE_DEP_KEYRING_MIN}), mungtaengi-updater (>= ${RELEASE_DEP_UPDATER_MIN})
+Depends: mungtaengi-archive-keyring (>= ${RELEASE_DEP_KEYRING_MIN}), mungtaengi-updater (>= ${RELEASE_DEP_UPDATER_MIN}), wine, obs-studio, obs-plugins
 Description: Mungtaengi Linux release metapackage
  뭉탱이 리눅스 릴리즈 메타 패키지입니다. 버전 정보(/etc/mungtaengi-release)를
  설치하고 공식 APT 저장소 키링과 뭉탱이 업데이터를 함께 설치합니다.
+ Wine(Windows 앱 호환)과 OBS Studio(화면 녹화·방송)도 기본으로 함께 설치합니다.
  .
   VERSION="1.0 (Yuringesung)" · Suite=stable · https://apt.opencard.uk
 EOF
@@ -199,12 +204,17 @@ build_updater() {
              "${dir}/usr/share/applications" \
              "${dir}/usr/share/icons/hicolor/scalable/apps" \
              "${dir}/usr/share/polkit-1/actions" \
+             "${dir}/etc/xdg/autostart" "${dir}/etc/sudoers.d" \
              "${dir}/usr/share/doc/${pkg}"
     install -m 755 "${src}/files/mungtaengi-updater" "${dir}/usr/bin/mungtaengi-updater"
     install -m 755 "${src}/files/apply-updates.sh" "${dir}/usr/lib/mungtaengi-updater/apply-updates.sh"
+    install -m 755 "${src}/files/check-updates.sh" "${dir}/usr/lib/mungtaengi-updater/check-updates.sh"
     install -m 644 "${src}/files/mungtaengi-updater.desktop" "${dir}/usr/share/applications/mungtaengi-updater.desktop"
+    install -m 644 "${src}/files/mungtaengi-updater-autostart.desktop" "${dir}/etc/xdg/autostart/mungtaengi-updater-autostart.desktop"
     install -m 644 "${src}/files/mungtaengi-updater.svg" "${dir}/usr/share/icons/hicolor/scalable/apps/mungtaengi-updater.svg"
     install -m 644 "${src}/files/uk.opencard.mungtaengi.updater.policy" "${dir}/usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.policy"
+    install -m 644 "${src}/files/uk.opencard.mungtaengi.updater.check.policy" "${dir}/usr/share/polkit-1/actions/uk.opencard.mungtaengi.updater.check.policy"
+    install -m 440 "${src}/files/mungtaengi-updater-check.sudoers" "${dir}/etc/sudoers.d/mungtaengi-updater-check"
     copyright_text "${pkg}" > "${dir}/usr/share/doc/${pkg}/copyright"
     render "${src}/README.in" "${dir}/usr/share/doc/${pkg}/README" UPDATER_VERSION "${UPDATER_VERSION}"
     install -m 755 "${src}/postinst" "${dir}/DEBIAN/postinst"
@@ -219,14 +229,18 @@ Section: admin
 Priority: optional
 Homepage: ${HOMEPAGE}
 Depends: python3 (>= 3.9), python3-tk, apt, pkexec | policykit-1
-Recommends: polkitd, mate-polkit | lxpolkit
+Recommends: polkitd, mate-polkit | lxpolkit, sudo
 Description: Mungtaengi Updater — 뭉탱이 리눅스 공식 업데이트 GUI
  케인 밈 컨셉의 뭉탱이 리눅스 업데이트 관리자입니다.
  apt.opencard.uk 저장소의 패키지 변경사항을 확인하고, polkit(pkexec) 또는
- Tkinter 비밀번호 창 + sudo로 apt-get update && apt-get upgrade 를 실행하며
- 진행 로그를 보여 줍니다.
+ Tkinter 비밀번호 창 + sudo로 apt-get update && apt-get --with-new-pkgs upgrade 를
+ 실행하며 진행 로그를 보여 줍니다.
  .
   · 앱 메뉴 > 시스템 > 뭉탱이 업데이터
+  · 로그인 시 자동 시작(/etc/xdg/autostart): OOBE(초기 설정)가 끝나면 창을 한 번
+    띄우고, 이후 1시간마다 백그라운드에서 비밀번호 없이 업데이트를 확인해
+    업데이트가 있으면 [나중에]/[업데이터 열기] 알림창을 띄웁니다
+    (polkit uk.opencard.mungtaengi.updater.check allow_active=yes · sudoers NOPASSWD 폴백)
   · polkit 정책(uk.opencard.mungtaengi.updater.policy) 포함 — XFCE에 별도
     인증 에이전트가 없으면 설치된 에이전트를 자동으로 띄우고, 안 되면
     비밀번호 입력 창으로 안전하게 sudo를 사용합니다.

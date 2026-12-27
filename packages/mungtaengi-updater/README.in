@@ -3,8 +3,21 @@
 케인 밈 컨셉의 뭉탱이 리눅스 공식 업데이트 GUI.
   실행    : 앱 메뉴 > 시스템 > 뭉탱이 업데이터  (또는 터미널에서 mungtaengi-updater)
   확인만  : mungtaengi-updater --check
+  자동 시작: 로그인 시 /etc/xdg/autostart/mungtaengi-updater-autostart.desktop →
+            `mungtaengi-updater --autostart`
+            · 초기 설정 마법사(mungtaengi-oobe)가 끝날 때까지 기다린 뒤 업데이터 창을 한 번 엽니다
+              (완료 표시: ~/.config/mungtaengi-lang 또는 ~/.config/mungtaengi-oobe.done, 최대 300초 대기)
+            · 이후 1시간(3600초)마다 백그라운드에서 비밀번호 없이 업데이트를 확인해,
+              업데이트할 패키지가 1개 이상이면 [나중에] / [업데이터 열기] 알림창을 띄웁니다
+              · 확인 헬퍼: /usr/lib/mungtaengi-updater/check-updates.sh
+                (polkit uk.opencard.mungtaengi.updater.check allow_active=yes,
+                 폴백 /etc/sudoers.d/mungtaengi-updater-check %sudo NOPASSWD)
+            · 중복 실행 방지: XDG_RUNTIME_DIR 의 잠금 파일(fcntl.flock)
+            · 기록: ~/.cache/mungtaengi-updater/background.log
+  백그라운드 1회 확인: mungtaengi-updater --background-check
   하는 일 : apt.opencard.uk(stable) 패키지 변경사항 확인 → 관리자 인증 후
-            apt-get update && apt-get upgrade 실행 · 진행 로그 표시
+            apt-get update && apt-get --with-new-pkgs upgrade 실행 · 진행 로그 표시
+            (--with-new-pkgs: 새 의존성(Wine·OBS Studio)까지 함께 설치)
   인증    : polkit 인증 에이전트가 있으면 pkexec(uk.opencard.mungtaengi.updater.apply
             정책)로 실행하고, 에이전트가 없으면 설치된 에이전트를 직접 띄웁니다.
             그래도 인증 창을 쓸 수 없으면 Tkinter 비밀번호 창으로 입력받아

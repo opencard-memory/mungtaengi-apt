@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>뭉탱이 리눅스 APT 저장소 — apt.opencard.uk</title>
-<meta name="description" content="뭉탱이 리눅스 공식 Debian APT 저장소 (apt.opencard.uk). GPG 서명된 .deb 패키지(키링·릴리즈 메타·뭉탱이 업데이터 GUI)를 한 줄 명령으로 설치하세요.">
+<meta name="description" content="뭉탱이 리눅스 공식 Debian APT 저장소 (apt.opencard.uk). GPG 서명된 .deb 패키지(키링·릴리즈 메타·뭉탱이 업데이터 GUI)를 한 줄 명령으로 설치하세요. Wine·OBS Studio 기본 탑재, 로그인 시 자동 업데이터와 1시간 주기 백그라운드 확인을 포함합니다.">
 <meta name="theme-color" content="#1A1426">
 <meta property="og:title" content="뭉탱이 리눅스 APT 저장소 — apt.opencard.uk">
 <meta property="og:description" content="한 줄이면 끝난다. 정품 맞아~ — 뭉탱이 리눅스 공식 Debian APT 저장소">
@@ -41,6 +41,7 @@
       <p class="lead">
         뭉탱이 리눅스 공식 Debian APT 저장소입니다. GPG 서명된 <code>.deb</code> 패키지와
         케인 밈 컨셉의 <strong>뭉탱이 업데이터</strong> GUI를 한 줄 설치 명령으로 붙일 수 있습니다.
+        업데이트 한 번으로 <strong>Wine</strong>과 <strong>OBS Studio</strong>까지 기본 탑재됩니다.
       </p>
       <div class="hero-actions">
         <a class="btn primary" href="#install">설치 명령 복사하기</a>
@@ -121,12 +122,12 @@ sudo apt install mungtaengi-updater</code></pre>
         <p>뭉탱이 리눅스 공식 APT 저장소 서명 공개키와 DEB822 소스 설정(<code>/etc/apt/sources.list.d/mungtaengi.sources</code>).</p>
       </article>
       <article class="pkg">
-        <header><h3>mungtaengi-release</h3><span class="ver">1.1</span></header>
-        <p>뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지. 키링과 업데이터를 함께 끌어옵니다.</p>
+        <header><h3>mungtaengi-release</h3><span class="ver">1.2</span></header>
+        <p>뭉탱이 리눅스 1.0 (Yuringesung) 버전 메타 패키지. 키링·업데이터와 함께 <strong>Wine</strong>·<strong>OBS Studio</strong>(obs-plugins 포함)를 기본으로 끌어옵니다.</p>
       </article>
       <article class="pkg">
-        <header><h3>mungtaengi-updater</h3><span class="ver">1.0.1</span></header>
-        <p>케인 밈 컨셉의 뭉탱이 업데이터 GUI. 업데이트 확인 · 변경사항 표시 · <code>pkexec</code> 실행과 진행 로그.</p>
+        <header><h3>mungtaengi-updater</h3><span class="ver">1.0.3</span></header>
+        <p>케인 밈 컨셉의 뭉탱이 업데이터 GUI. 로그인 시 자동 실행 · 1시간 주기 백그라운드 업데이트 확인 알림 · <code>pkexec</code> 실행(<code>--with-new-pkgs</code>)과 진행 로그.</p>
       </article>
     </div>
   </section>
@@ -136,7 +137,9 @@ sudo apt install mungtaengi-updater</code></pre>
     <div class="feature-grid">
       <div class="feature"><span class="fi">🔎</span><h3>업데이트 확인</h3><p><code>apt.opencard.uk</code> 의 <code>InRelease</code>·<code>Packages</code> 를 받아 설치본과 비교합니다. root 없이 확인 가능.</p></div>
       <div class="feature"><span class="fi">📦</span><h3>패키지 변경사항 표시</h3><p>업데이트(<code>설치됨 → 최신</code>)와 새 패키지를 구분해 보여 주고, 선택하면 설명을 보여 줍니다.</p></div>
-      <div class="feature"><span class="fi">⚡</span><h3>pkexec 실행 · 진행 로그</h3><p>관리자 인증(pkexec)으로 <code>apt-get update &amp;&amp; apt-get upgrade</code> 를 실행하고 출력 줄을 그대로 표시합니다.</p></div>
+      <div class="feature"><span class="fi">⚡</span><h3>pkexec 실행 · 진행 로그</h3><p>관리자 인증(pkexec)으로 <code>apt-get update &amp;&amp; apt-get --with-new-pkgs upgrade</code> 를 실행하고 출력 줄을 그대로 표시합니다. 새 의존성(Wine·OBS Studio)까지 함께 설치됩니다.</p></div>
+      <div class="feature"><span class="fi">🚀</span><h3>로그인 시 자동 실행</h3><p><code>/etc/xdg/autostart</code> 로 로그인 시 자동 시작. 초기 설정 마법사(OOBE)가 끝나면 업데이터 창을 한 번 띄웁니다.</p></div>
+      <div class="feature"><span class="fi">🔔</span><h3>1시간마다 백그라운드 확인</h3><p>비밀번호 없이(무인증 polkit <code>allow_active=yes</code> · sudoers 폴백) 1시간마다 업데이트를 확인하고, 업데이트가 있으면 <strong>[나중에] / [업데이터 열기]</strong> 알림창을 띄웁니다.</p></div>
       <div class="feature"><span class="fi">🐧</span><h3>앱 메뉴 등록</h3><p>앱 메뉴 <strong>시스템 &gt; 뭉탱이 업데이터</strong>. 터미널에서는 <code>mungtaengi-updater --check</code> 로 확인만 할 수 있습니다.</p></div>
     </div>
   </section>
